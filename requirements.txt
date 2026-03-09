@@ -8,3 +8,5 @@ gymnasium
 stable-baselines3
 langchain
 langchain-openai
+fastapi
+uvicorn
