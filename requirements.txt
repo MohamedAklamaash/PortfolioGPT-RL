@@ -2,3 +2,5 @@ requests
 pandas
 pyarrow
 python-dotenv
+numpy
+ta-lib
