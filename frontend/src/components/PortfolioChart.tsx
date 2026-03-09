@@ -1,5 +1,5 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { HistoryPoint } from '../types';
+import type { HistoryPoint } from '../types';
 
 interface Props {
   history: HistoryPoint[];

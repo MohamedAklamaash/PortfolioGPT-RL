@@ -1,4 +1,4 @@
-import { PortfolioMetrics } from '../types';
+import type { PortfolioMetrics } from '../types';
 
 interface Props {
   metrics: PortfolioMetrics | null;

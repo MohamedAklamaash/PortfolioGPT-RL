@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import { api } from './services/api';
-import { PortfolioMetrics, HistoryPoint, Trade } from './types';
+import type { PortfolioMetrics, HistoryPoint, Trade } from './types';
 import MetricsCard from './components/MetricsCard';
 import PortfolioChart from './components/PortfolioChart';
 import TradeHistory from './components/TradeHistory';
