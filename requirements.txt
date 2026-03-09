@@ -6,3 +6,5 @@ numpy
 ta-lib
 gymnasium
 stable-baselines3
+langchain
+langchain-openai
