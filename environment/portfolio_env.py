@@ -40,7 +40,8 @@ class PortfolioEnv(gym.Env):
     
     def _get_observation(self):
         """Return current state."""
-        features = self.features[self.current_step]
+        step = min(self.current_step, self.n_steps - 1)
+        features = self.features[step]
         return np.concatenate([features, [self.portfolio_weight, self.cash / self.initial_cash]])
     
     def step(self, action):
