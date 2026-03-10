@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 export const api = {
   getMetrics: async () => {
@@ -23,6 +23,20 @@ export const api = {
 
   reset: async () => {
     const res = await fetch(`${API_BASE}/trading/reset`, { method: 'POST' });
+    return res.json();
+  },
+
+  getMarketSignals: async () => {
+    const res = await fetch(`${API_BASE}/intelligence/market-signals`);
+    return res.json();
+  },
+
+  getPortfolioIdea: async (investmentAmount: number) => {
+    const res = await fetch(`${API_BASE}/intelligence/portfolio-idea`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ investment_amount: investmentAmount }),
+    });
     return res.json();
   },
 };

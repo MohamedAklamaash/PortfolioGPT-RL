@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Test API server."""
 import requests
 import time
 import subprocess

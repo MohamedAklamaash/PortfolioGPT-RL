@@ -1,0 +1,14 @@
+[Unit]
+Description=Portfolio RL Model Auto-Retraining Service
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/aklamaash/Desktop/rl-portfolio-optimizer
+ExecStart=/home/aklamaash/Desktop/rl-portfolio-optimizer/venv/bin/python /home/aklamaash/Desktop/rl-portfolio-optimizer/auto_retrain.py
+StandardOutput=append:/home/aklamaash/Desktop/rl-portfolio-optimizer/logs/auto_retrain.log
+StandardError=append:/home/aklamaash/Desktop/rl-portfolio-optimizer/logs/auto_retrain.log
+User=aklamaash
+
+[Install]
+WantedBy=multi-user.target

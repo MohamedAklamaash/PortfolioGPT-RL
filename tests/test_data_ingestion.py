@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Test Alpha Vantage data ingestion."""
 
 from data.alphavantage_client import AlphaVantageClient
 from data.data_store import DataStore

@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Test decision orchestration."""
-
 from data.data_store import DataStore
 from features.feature_builder import FeatureBuilder
 from environment.portfolio_env import PortfolioEnv

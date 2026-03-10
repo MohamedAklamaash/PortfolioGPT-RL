@@ -7,10 +7,9 @@ from dotenv import load_dotenv
 load_dotenv()
 
 class AlphaVantageClient:
-    BASE_URL = "https://www.alphavantage.co/query"
-    
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None):
         self.api_key = api_key or os.getenv("ALPHA_VANTAGE_API_KEY")
+        self.base_url = base_url or os.getenv("ALPHA_VANTAGE_BASE_URL", "https://www.alphavantage.co/query")
         if not self.api_key:
             raise ValueError("Alpha Vantage API key required")
     
@@ -23,15 +22,18 @@ class AlphaVantageClient:
             "apikey": self.api_key
         }
         
-        response = requests.get(self.BASE_URL, params=params)
+        response = requests.get(self.base_url, params=params)
         response.raise_for_status()
         data = response.json()
         
         if "Error Message" in data:
             raise ValueError(f"API Error: {data['Error Message']}")
         
+        if "Information" in data:
+            raise ValueError(f"Rate limit: {data['Information']}")
+        
         if "Time Series (Daily)" not in data:
-            raise ValueError(f"Unexpected response format: {list(data.keys())}")
+            raise ValueError(f"Unexpected response: {list(data.keys())}")
         
         ts = data["Time Series (Daily)"]
         df = pd.DataFrame.from_dict(ts, orient="index")

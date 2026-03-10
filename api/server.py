@@ -4,12 +4,36 @@ import sys
 sys.path.insert(0, '..')
 
 from api.core.state import initialize_system
-from api.routes import health, portfolio, trading
+from api.routes import health, portfolio, trading, intelligence
 
 app = FastAPI(
-    title="RL Portfolio Optimizer API",
-    description="Agentic Reinforcement Learning Portfolio Optimizer for Indian Equity Markets",
-    version="1.0.0"
+    title="Portfolio-GPT-RL",
+    description="""
+## AI-Driven Portfolio Intelligence for Indian Equity Markets
+
+This platform uses **reinforcement learning** and **AI agents** to analyze market conditions 
+and generate diversified portfolio allocation ideas.
+
+### Key Features
+
+- **Market Signal Analysis**: Real-time regime, volatility, and momentum detection
+- **RL-Based Allocation**: PPO-trained model for optimal portfolio weights
+- **Multi-Asset Diversification**: 9 assets across Indian stocks, indices, global markets, and commodities
+- **AI Explanations**: Natural language reasoning for allocation decisions
+
+### Architecture
+
+```
+Market Data → Signal Extraction → RL Model (PPO) → Diversification → Allocation Engine → AI Reasoning
+```
+
+### Disclaimer
+
+**Educational platform only.** Not financial advice. For research and demonstration purposes.
+    """,
+    version="2.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
 )
 
 app.add_middleware(
@@ -20,10 +44,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
 app.include_router(health.router)
 app.include_router(portfolio.router)
 app.include_router(trading.router)
+app.include_router(intelligence.router)
 
 @app.on_event("startup")
 async def startup():

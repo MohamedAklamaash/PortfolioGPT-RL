@@ -17,3 +17,20 @@ RISK_AGENT_USER_PROMPT = """Proposed allocation:
 - Portfolio value: ${portfolio_value}
 
 Evaluate this allocation."""
+
+EXPLANATION_SYSTEM_PROMPT = """You are a financial analyst explaining portfolio allocation decisions.
+Provide clear, concise explanations (2-3 sentences) of why allocations make sense given market conditions."""
+
+def format_explanation_prompt(signals: dict, portfolio: dict) -> str:
+    """Format portfolio explanation prompt."""
+    portfolio_lines = [f"- {asset}: {weight*100:.1f}%" for asset, weight in portfolio.items()]
+    
+    return f"""Market Signals:
+- Market Regime: {signals.get('market_regime', 'unknown')}
+- Volatility: {signals.get('volatility', 'unknown')}
+- Momentum: {signals.get('momentum', 0):.2f}
+
+Portfolio Allocation:
+{chr(10).join(portfolio_lines)}
+
+Provide a clear, concise explanation (2-3 sentences) of why this allocation makes sense given the market conditions."""

@@ -1,0 +1,11 @@
+[Unit]
+Description=Portfolio RL Model Auto-Retraining Timer
+Requires=portfolio-retrain.service
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=2min
+Unit=portfolio-retrain.service
+
+[Install]
+WantedBy=timers.target

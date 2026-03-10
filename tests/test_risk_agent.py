@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Test risk management agent."""
-
 from agents.risk_agent import RiskAgent
 
 def main():

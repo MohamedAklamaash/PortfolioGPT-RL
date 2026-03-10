@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Test paper trading engine."""
-
 from data.data_store import DataStore
 from features.feature_builder import FeatureBuilder
 from training.train_rl import RLTrainer

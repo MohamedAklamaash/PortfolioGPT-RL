@@ -1,6 +1,4 @@
 #!/usr/bin/env python3
-"""Test feature engineering pipeline."""
-
 from data.data_store import DataStore
 from features.feature_builder import FeatureBuilder
 

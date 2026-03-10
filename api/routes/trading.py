@@ -28,14 +28,11 @@ def execute_step():
     current_price = app_state.prices.iloc[app_state.current_step]['close']
     volatility = app_state.features.iloc[app_state.current_step]['volatility_20']
     
-    # Get observation
     obs = app_state.features.iloc[app_state.current_step].values
     obs = list(obs) + [0.0, app_state.trader.cash / app_state.trader.initial_cash]
     
-    # Make decision
     decision = app_state.engine.decide(obs, volatility, app_state.trader.portfolio_value)
     
-    # Execute trade
     app_state.trader.execute_trade(app_state.symbol, decision['final_weight'], current_price)
     app_state.trader.update_portfolio_value({app_state.symbol: current_price})
     
