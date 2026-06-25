@@ -1,194 +1,135 @@
 # PortfolioGPT-RL
 
-**Describe an investment goal in plain English and get a diversified, risk-checked portfolio
-allocation — produced by a team of AI agents that detect the market regime, pick the best-fit
-strategy, enforce risk guardrails, and explain every decision.**
-
-PortfolioGPT-RL is a multi-agent reinforcement-learning platform for portfolio allocation. A
-regime-aware supervisor routes capital across a bank of specialist strategies, a deterministic
-verifier enforces risk limits, and every strategy — including the coordinator itself — is
-scored with a rigorous walk-forward backtest. It ships with a FastAPI backend and a React
-dashboard.
+*A multi-agent reinforcement-learning system for portfolio allocation, built evaluation-first
+and reported honestly.*
 
 > **Research & simulation only. Not investment advice. No live trading.** All prices are
 > synthetic; the system is designed to never place a real order.
 
 ---
 
-## What it does
+## Abstract
 
-You type a goal like **"invest 5 lakh aggressively"**. Behind the scenes:
+PortfolioGPT-RL studies whether a *coordinated* set of specialist strategies, dispatched by a
+regime-aware supervisor and constrained by deterministic risk guardrails, can outperform both a
+monolithic RL agent and naive baselines on out-of-sample, after-cost portfolio allocation. The
+system separates decision-making (RL + deterministic policies) from a natural-language layer
+(goal parsing and grounded explanation) that never touches allocations. Every component —
+including the coordinator itself — is scored with a purged walk-forward backtest against honest
+benchmarks. The central empirical result is reported without spin: coordination beats a
+monolithic RL agent but does **not** beat equal-weight (1/N) under regime switching, consistent
+with the known difficulty of regime timing and the strength of the 1/N benchmark.
 
-1. **Supervisor** parses it into a mandate — capital (₹500,000) and risk level (aggressive).
-2. **Regime router** reads the market (trend + volatility), classifies the regime
-   (bull / bear / high-vol / neutral) with a confidence score, and routes to the specialist
-   best suited for it.
-3. **Specialist** (e.g. momentum in a bull market) proposes target weights.
-4. **Verifier** checks the proposal against your risk limits — and either passes it, repairs
-   an over-concentrated position, or falls back to a safe default. It never emits an invalid
-   or crashing allocation.
-5. **Explainer** writes a plain-English rationale that is automatically **verified against the
-   actual numbers** (anti-hallucination).
+## Motivation
 
-You get a complete allocation (weights + rupee amounts), the full decision trail, and an
-out-of-sample leaderboard showing how every strategy performs after realistic costs.
+Most RL-trading demonstrations report in-sample returns on a single asset and stop there —
+which tells you almost nothing, because the hard part of quantitative finance is *evaluation*,
+not optimization. This project inverts the usual emphasis: the evaluation harness is the
+primary artifact, and every strategy is judged the way a skeptic would judge it — out of
+sample, after realistic costs, against benchmarks that are notoriously hard to beat. The
+question is not "can we make a number go up in-sample?" but "does coordination produce a
+defensible, falsifiable advantage?"
 
-## Key features
+## What was done
 
-- 🧭 **Regime-aware routing** — a supervisor classifies the market and dispatches to the
-  right specialist, with confidence and hysteresis to avoid whipsaw.
-- 🤖 **Six heterogeneous specialists** — momentum, Markowitz mean-variance, risk-parity,
-  min-variance, defensive-cash, and a learned PPO policy.
-- 🛡️ **Deterministic guardrails** — a verifier enforces feasibility, concentration, and
-  turnover limits, with repair-or-fallback and full failure handling.
-- 📈 **Rigorous evaluation** — purged walk-forward backtesting, realistic transaction costs
-  (spread + commission + market impact), and honest benchmarks (buy-and-hold, 1/N, Markowitz).
-- 🗣️ **Natural-language interface** — describe goals in English; get grounded explanations
-  back. Runs with **no API key** (LLM is optional/pluggable).
-- 📊 **Live dashboard** — regime, routing pipeline, allocation donut, holdings, explanation,
-  and the out-of-sample leaderboard.
-- 🔁 **Reproducible** — seeded end-to-end; the same seed gives identical results. 57 tests.
-
-## How it works
-
-Two cleanly separated planes. Money decisions are deterministic and validated; the
-language layer only parses goals and explains — it never decides allocations.
+**A two-plane multi-agent architecture.** Money decisions are deterministic and validated; the
+language layer only interprets goals and explains outcomes.
 
 ```
 INTERACTION PLANE  (post-hoc, never decides money)
-  Supervisor      "invest 5 lakh aggressively"  ->  mandate(capital, risk)
-  Explainer       grounded rationale, verified against the actual numbers
+  Supervisor   natural-language goal  ->  mandate(capital, risk)
+  Explainer    rationale, verified against the realized allocation
         |
-        v   structured request
-DECISION PLANE  (RL + deterministic, fully validated)
-  Router          regime detection (trend / vol) + confidence + hysteresis
         v
-  Specialist Bank momentum | markowitz | risk_parity | min_variance | defensive_cash | rl_ppo
+DECISION PLANE  (RL + deterministic, validated)
+  Router       regime detection (trend / vol) + confidence + hysteresis
         v
-  Verifier        feasibility · concentration cap · turnover · repair-or-fallback
+  Specialists  momentum | markowitz | risk_parity | min_variance | defensive_cash | rl_ppo
+        v
+  Verifier     feasibility · concentration cap · turnover · repair-or-fallback
         v
   Allocation + provenance (regime, specialist, guardrail status)
 ```
 
-The **coordinator** ties it together and is itself a strategy, so it can be backtested head-to
--head against the individuals. Routing maps `bull→momentum`, `bear→defensive_cash`,
-`high_vol→risk_parity`, `neutral→markowitz`, and diversifies (`risk_parity`) when confidence
-is low.
+- **Regime router** classifies the market and dispatches to the specialist suited to it
+  (`bull→momentum`, `bear→defensive_cash`, `high_vol→risk_parity`, `neutral→markowitz`),
+  diversifying to risk-parity when confidence is low. Hysteresis damps regime whipsaw.
+- **Specialist bank** — six heterogeneous strategies (momentum, mean-variance, risk-parity,
+  min-variance, defensive-cash, and a learned PPO policy) so that comparative advantage is
+  genuine rather than cosmetic.
+- **Deterministic verifier** — enforces feasibility, a risk-dependent concentration cap
+  (35 / 60 / 85% for conservative / balanced / aggressive), and a turnover budget; it repairs
+  an over-concentrated proposal once, then falls back to a safe default. Specialist failures,
+  NaNs, and stale data degrade gracefully.
+- **Coordinator** — composes the above and is *itself* a strategy, so it can be backtested
+  head-to-head against the individuals.
+- **Grounded explanation** — the natural-language rationale is automatically checked against
+  the realized weights, regime, and top holding (an anti-hallucination guard).
 
-### The specialist bank
+**An evaluation harness designed for honesty.**
 
-| Specialist | Idea | Shines when |
-|------------|------|-------------|
-| `momentum` | Overweight recent winners | Strong trends |
-| `markowitz` | Mean-variance optimal (max Sharpe) | Stable correlations |
-| `risk_parity` | Inverse-volatility weights | Choppy / high-vol markets |
-| `min_variance` | Lowest-variance portfolio | You want minimal swings |
-| `defensive_cash` | Park in cash / risk-free | Downturns |
-| `rl_ppo` | Learned PPO policy | Data-dependent |
+- Purged, embargoed **walk-forward** splitting (no train/test leakage).
+- **Realistic costs**: bid–ask spread + commission + square-root market impact.
+- **Honest benchmarks**: buy-and-hold, equal-weight (1/N), Markowitz.
+- Frequency-aware risk metrics (Sharpe, Sortino, max drawdown, Calmar, turnover) on
+  excess-over-risk-free returns.
+- **Reproducibility**: seeded end-to-end; identical seeds give identical results.
+- **Loud data quality**: NaN/inf raise rather than being silently zero-filled.
+- An **ablation** that pits the coordinator against the monolithic RL agent, the best single
+  specialist *in hindsight*, and 1/N — and prints a verdict either way.
 
-Risk level sets the verifier's concentration cap: **Conservative 35% · Balanced 60% ·
-Aggressive 85%** max weight per risky asset.
+## Findings
 
-## The dashboard
+On the bundled synthetic data, out-of-sample and after costs:
 
-Open the web app and the dashboard shows, top to bottom:
+- **Single-trend regime** — coordination **beats** the monolithic PPO agent; it loses to the
+  best single specialist *in hindsight* and to 1/N. Among individuals, momentum earns the
+  highest Sharpe but with the deepest drawdown; risk-parity draws down least for less return;
+  the PPO agent is the weakest — and the harness shows that rather than hiding it.
+- **Regime-switching regime** — coordination does **not** beat 1/N. Regime detection lags the
+  market, so the router switches late and incurs whipsaw.
 
-- **Goal bar** — plain-English prompt, capital, and risk selector.
-- **KPI row** — detected regime, confidence, applied strategy, capital.
-- **Coordination pipeline** — Router → Routed Specialist → Guardrail → Applied, so you can
-  see exactly what each agent decided.
-- **Allocation** — donut + holdings table with weights and rupee amounts.
-- **Decision rationale** — the grounded explanation with a "Verified vs numbers" badge.
-- **Out-of-sample leaderboard** — every strategy's walk-forward, after-cost Sharpe, return,
-  drawdown, and turnover.
+## What we can infer
 
-See [`docs/dashboard-guide.md`](docs/dashboard-guide.md) for a panel-by-panel walkthrough.
+- **Regime timing is hard, and 1/N is a strong adversary.** A lagging detector buys trends
+  after they have run and turns defensive after drawdowns have happened. That equal-weight is
+  difficult to beat is a well-documented result (DeMiguel, Garlappi & Uppal, 2009); reproducing
+  it here is a sign the evaluation is honest, not broken.
+- **The contribution is engineering and governance, not alpha.** The defensible value is a
+  fault-tolerant, auditable allocation pipeline — routing, deterministic guardrails with
+  repair, provenance, and grounded explanations — *plus* an evaluation harness that will report
+  a negative result. A system that always claimed to win would be the less trustworthy one.
+- **Beating the monolith is the fair comparison; "best-in-hindsight" is not.** Selecting the
+  ex-post winner uses look-ahead; the relevant question is whether real-time routing improves
+  on a single learned policy, and it does.
+- **Risk preference is causal, not cosmetic.** The mandate's risk level flows into the
+  verifier's concentration cap and visibly reshapes the allocation (e.g. a momentum
+  concentration is *repaired* under a conservative cap).
+- **Negative results are first-class output.** The point of the harness is to make the system
+  falsifiable; honestly published failure is the evidence that the positive claims can be
+  trusted.
 
-## Evaluation & honest results
+## Limitations
 
-The evaluation harness comes first — every strategy, including the coordinator, is judged
-out-of-sample, after costs, against naive benchmarks. On the bundled synthetic data:
+- Prices are **synthetic** by design (license-clean, simulation-only); regimes are properties
+  of the generator, not a real market.
+- Regime detection is a simple trend/volatility classifier and lags by construction.
+- The PPO specialist underperforms classical strategies on this data.
+- Execution realism stops at a cost model; there is no order-book microstructure or live data.
 
-- **Single-trend data** — routing **beats** the monolithic PPO; loses to the best single
-  specialist *in hindsight* (a look-ahead upper bound) and to 1/N.
-- **Regime-switching data** (`--regime-switching`) — routing does **not** beat equal-weight
-  (1/N). Regime-timing lag causes whipsaw, and 1/N is a famously hard benchmark. **The
-  ablation reports this truthfully rather than hiding it.**
-
-The value of the system is its engineering — fault-tolerant coordination, deterministic
-guardrails, provenance, and an evaluation harness you can trust — not a claim that routing
-always wins.
-
-## Getting started
-
-```bash
-make install        # venv + python deps + frontend npm install
-make data           # generate the deterministic synthetic price panel
-make test           # run the full test suite (57 tests)
-```
-
-Run the platform (two terminals):
-
-```bash
-make api            # FastAPI backend  -> http://localhost:8000  (/docs for Swagger)
-make web            # React dashboard  -> http://localhost:5173
-```
-
-Then open the dashboard and try a prompt like *"invest 5 lakh aggressively"*.
-
-## Usage
-
-**Backtesting & analysis**
+## Reproducing the experiments
 
 ```bash
-make backtest                                   # walk-forward leaderboard
-make ablation                                   # routed vs monolith vs best-single vs 1/N
-python -m training.ablation --regime-switching  # ablation on regime-switching data
+make install   # environment + dependencies
+make data      # deterministic synthetic panel
+make test      # full test suite
+make backtest  # walk-forward leaderboard
+make ablation  # routed vs monolith vs best-single vs 1/N   (add --regime-switching)
 ```
-
-**API endpoints** (`/coordinator/*`)
-
-| Method | Path | Purpose |
-|--------|------|---------|
-| `POST` | `/coordinator/allocate` | Allocate from a prompt or `{capital, risk}` |
-| `GET`  | `/coordinator/system` | Bank status and asset universe |
-| `GET`  | `/coordinator/leaderboard` | Cached out-of-sample metrics |
-
-```bash
-curl -s -X POST localhost:8000/coordinator/allocate \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt": "invest 5 lakh aggressively"}'
-```
-
-## Project structure
-
-```
-backtesting/   walk-forward splitter, causal engine, metrics
-execution/     realistic cost model
-strategies/    Strategy interface + specialist bank
-routing/       regime detector + supervisor router
-guardrails/    deterministic verifier
-orchestrator/  coordinator (routing + verification + failure handling)
-interaction/   goal supervisor + grounded explainer
-app/           allocation service
-api/           FastAPI backend (/coordinator/*)
-training/      walk_forward_eval, ablation
-data/          synthetic generators, panel loading, quality checks
-frontend/      React + Tailwind + shadcn dashboard
-docs/          dashboard guide, metrics glossary, interpretation
-tests/rigor/   end-to-end test suite
-```
-
-## Tech stack
-
-- **RL & data**: Python, Stable-Baselines3 (PPO), Gymnasium, NumPy, pandas, SciPy
-- **Backend**: FastAPI, Uvicorn, Pydantic
-- **Frontend**: React, TypeScript, Vite, Tailwind CSS, shadcn/ui, Recharts
-- **Tooling**: pytest, Makefile
 
 ## Documentation
 
-- [`docs/dashboard-guide.md`](docs/dashboard-guide.md) — panel-by-panel dashboard walkthrough
+- [`docs/dashboard-guide.md`](docs/dashboard-guide.md) — how to read each panel of the dashboard
 - [`docs/metrics-glossary.md`](docs/metrics-glossary.md) — every metric and term defined
 - [`docs/interpreting-results.md`](docs/interpreting-results.md) — what the output does and does not prove
 
