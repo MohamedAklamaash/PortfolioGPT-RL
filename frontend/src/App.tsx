@@ -1,213 +1,192 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Activity, DollarSign } from 'lucide-react';
+import { Activity, BrainCircuit, Loader2, ShieldCheck, TrendingUp, Wallet } from 'lucide-react';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Input } from './components/ui/input';
+import { Badge } from './components/ui/badge';
+import { CoordinationFlow } from './components/CoordinationFlow';
+import { AllocationDonut } from './components/AllocationDonut';
+import { HoldingsTable } from './components/HoldingsTable';
+import { ExplanationCard } from './components/ExplanationCard';
+import { Leaderboard } from './components/Leaderboard';
 import { api } from './services/api';
+import { regimeMeta } from './lib/theme';
+import { formatINR, titleize } from './lib/format';
+import type { AllocationResult, Leaderboard as LeaderboardData, RiskLevel, SystemInfo } from './types';
 
-function App() {
+const RISKS: RiskLevel[] = ['conservative', 'balanced', 'aggressive'];
+
+function Kpi({ icon, label, value, tint }: { icon: ReactNode; label: string; value: string; tint?: string }) {
+  return (
+    <div className="glass-card flex items-center gap-3 p-4">
+      <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-accent ${tint ?? 'text-primary'}`}>{icon}</div>
+      <div>
+        <div className="stat-label">{label}</div>
+        <div className="text-lg font-bold text-slate-900">{value}</div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [prompt, setPrompt] = useState('');
+  const [capital, setCapital] = useState(100000);
+  const [risk, setRisk] = useState<RiskLevel>('balanced');
+  const [result, setResult] = useState<AllocationResult | null>(null);
+  const [system, setSystem] = useState<SystemInfo | null>(null);
+  const [board, setBoard] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(false);
-  const [investmentAmount, setInvestmentAmount] = useState<number>(10000);
-  const [portfolioIdea, setPortfolioIdea] = useState<any>(null);
-  const [marketSignals, setMarketSignals] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const fetchIntelligence = async () => {
+  const analyze = async () => {
     setLoading(true);
+    setError(null);
     try {
-      const [signals, idea] = await Promise.all([
-        api.getMarketSignals(),
-        api.getPortfolioIdea(investmentAmount),
-      ]);
-      setMarketSignals(signals);
-      setPortfolioIdea(idea);
-    } catch (error) {
-      console.error('Error fetching intelligence:', error);
+      const res = await api.allocate({ prompt: prompt || undefined, capital, risk });
+      setResult(res);
+      setCapital(res.mandate.capital);
+      setRisk(res.mandate.risk as RiskLevel);
+    } catch {
+      setError('Could not reach the coordinator API. Is the backend running on :8000?');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchIntelligence();
+    api.getSystem().then(setSystem).catch(() => undefined);
+    api.getLeaderboard().then(setBoard).catch(() => undefined);
+    analyze();
   }, []);
 
-  const getRegimeColor = (regime: string) => {
-    switch (regime) {
-      case 'bullish': return 'text-green-600';
-      case 'bearish': return 'text-red-600';
-      default: return 'text-gray-600';
-    }
-  };
-
-  const getVolatilityColor = (volatility: string) => {
-    switch (volatility) {
-      case 'low': return 'text-emerald-600';
-      case 'high': return 'text-orange-600';
-      default: return 'text-amber-600';
-    }
-  };
+  const meta = result ? regimeMeta(result.regime) : null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
-      <div className="container mx-auto px-4 py-8 max-w-7xl">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
+    <div className="min-h-screen">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
+        <motion.header
+          initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">
-            Portfolio Optimizer
-          </h1>
-          <p className="text-slate-600">
-            Portfolio allocation powered by reinforcement learning
-          </p>
-        </motion.div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-glow">
+              <BrainCircuit className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">PortfolioGPT-RL</h1>
+              <p className="text-sm text-muted-foreground">Regime-routed allocation with guardrails</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {system?.ready && (
+              <Badge variant="success">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {system.specialists.length} specialists online
+              </Badge>
+            )}
+            <Badge variant="neutral">Simulation only</Badge>
+          </div>
+        </motion.header>
 
-        {/* Market Signals */}
-        {marketSignals && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8"
-          >
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4" />
-                  Market Regime
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className={`text-2xl font-bold capitalize ${getRegimeColor(marketSignals.market_regime)}`}>
-                  {marketSignals.market_regime}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <Activity className="w-4 h-4" />
-                  Volatility
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className={`text-2xl font-bold capitalize ${getVolatilityColor(marketSignals.volatility)}`}>
-                  {marketSignals.volatility}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <DollarSign className="w-4 h-4" />
-                  Momentum
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-slate-900">
-                  {marketSignals.momentum.toFixed(3)}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
-        {/* Portfolio Input */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-        >
-          <Card className="mb-8">
-            <CardHeader>
-              <CardTitle>Get Portfolio Allocation</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-4">
-                <div className="flex-1">
-                  <label className="text-sm font-medium text-slate-700 mb-2 block">
-                    Investment Amount (₹)
-                  </label>
-                  <Input
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+          <Card className="glass-card mb-6 border-0">
+            <CardContent className="p-5">
+              <label className="stat-label mb-2 block">Describe your goal</label>
+              <div className="flex flex-col gap-3 lg:flex-row">
+                <Input
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && analyze()}
+                  placeholder='e.g. "invest 5 lakh aggressively"'
+                  className="h-11 flex-1"
+                />
+                <div className="flex items-center gap-2 rounded-xl border border-input bg-white px-3">
+                  <Wallet className="h-4 w-4 text-muted-foreground" />
+                  <input
                     type="number"
-                    value={investmentAmount}
-                    onChange={(e) => setInvestmentAmount(Number(e.target.value))}
-                    className="text-lg"
+                    value={capital}
+                    onChange={(e) => setCapital(Number(e.target.value))}
+                    className="w-32 bg-transparent py-2 text-sm outline-none"
                   />
                 </div>
-                <div className="flex items-end">
-                  <Button
-                    onClick={fetchIntelligence}
-                    disabled={loading}
-                    size="lg"
-                    className="min-w-[140px]"
-                  >
-                    {loading ? 'Analyzing...' : 'Analyze'}
-                  </Button>
+                <div className="inline-flex rounded-xl border border-input bg-white p-1">
+                  {RISKS.map((r) => (
+                    <button
+                      key={r}
+                      onClick={() => setRisk(r)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
+                        risk === r ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-slate-900'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  ))}
                 </div>
+                <Button onClick={analyze} disabled={loading} size="lg" className="h-11 min-w-[130px]">
+                  {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Allocate'}
+                </Button>
               </div>
+              {error && <p className="mt-3 text-sm text-rose-600">{error}</p>}
             </CardContent>
           </Card>
         </motion.div>
 
-        {/* Portfolio Allocation */}
-        {portfolioIdea && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <Card className="mb-8">
+        {result && meta && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Kpi icon={<TrendingUp className="h-5 w-5" />} label="Market Regime" value={meta.label} tint={meta.tint} />
+              <Kpi icon={<Activity className="h-5 w-5" />} label="Confidence" value={`${Math.round(result.confidence * 100)}%`} />
+              <Kpi icon={<BrainCircuit className="h-5 w-5" />} label="Applied Strategy" value={titleize(result.applied_specialist)} />
+              <Kpi icon={<Wallet className="h-5 w-5" />} label="Capital" value={formatINR(result.capital)} />
+            </div>
+
+            <Card className="glass-card border-0">
               <CardHeader>
-                <CardTitle>Recommended Allocation</CardTitle>
+                <CardTitle className="text-base">Coordination Pipeline</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                  {Object.entries(portfolioIdea.portfolio.percentage).map(([asset, pct]: [string, any], index) => (
-                    <motion.div
-                      key={asset}
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.4 + index * 0.05 }}
-                      className="p-4 rounded-lg border bg-card hover:shadow-md transition-shadow"
-                    >
-                      <div className="font-semibold text-slate-900 mb-2">{asset}</div>
-                      <div className="text-2xl font-bold text-primary mb-1">
-                        {pct.toFixed(1)}%
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        ₹{portfolioIdea.portfolio.rupees[asset].toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">
-                  <div className="font-semibold text-amber-900 mb-2">Reasoning</div>
-                  <p className="text-amber-800 leading-relaxed">{portfolioIdea.explanation}</p>
-                </div>
+                <CoordinationFlow result={result} />
               </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+              <Card className="glass-card border-0 lg:col-span-2">
+                <CardHeader>
+                  <CardTitle className="text-base">Allocation</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <AllocationDonut holdings={result.holdings} />
+                </CardContent>
+              </Card>
+              <Card className="glass-card border-0 lg:col-span-3">
+                <CardHeader>
+                  <CardTitle className="text-base">Holdings · {result.holdings.length}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <HoldingsTable holdings={result.holdings} />
+                </CardContent>
+              </Card>
+            </div>
+
+            <ExplanationCard result={result} />
+
+            <Card className="glass-card border-0">
+              <CardHeader>
+                <CardTitle className="text-base">Out-of-Sample Leaderboard</CardTitle>
+                <p className="text-xs text-muted-foreground">Walk-forward, after realistic costs · Sharpe vs benchmarks</p>
+              </CardHeader>
+              <CardContent>{board && <Leaderboard data={board} />}</CardContent>
             </Card>
           </motion.div>
         )}
 
-        {/* Footer */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="text-center text-sm text-slate-500 mt-8"
-        >
-          <p>Educational platform • Not financial advice • For research purposes only</p>
-        </motion.div>
+        <p className="mt-10 text-center text-xs text-muted-foreground">
+          Research & simulation only · Not investment advice · Synthetic data
+        </p>
       </div>
     </div>
   );
 }
-
-export default App;
