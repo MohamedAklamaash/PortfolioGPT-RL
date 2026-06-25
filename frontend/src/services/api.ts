@@ -1,42 +1,25 @@
+import type { AllocationResult, Leaderboard, SystemInfo } from '../types';
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
+async function getJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`);
+  if (!res.ok) throw new Error(`${path} ${res.status}`);
+  return res.json();
+}
+
 export const api = {
-  getMetrics: async () => {
-    const res = await fetch(`${API_BASE}/portfolio/metrics`);
-    return res.json();
-  },
+  getSystem: () => getJson<SystemInfo>('/coordinator/system'),
 
-  getHistory: async () => {
-    const res = await fetch(`${API_BASE}/portfolio/history`);
-    return res.json();
-  },
+  getLeaderboard: () => getJson<Leaderboard>('/coordinator/leaderboard'),
 
-  getTrades: async () => {
-    const res = await fetch(`${API_BASE}/trading/trades`);
-    return res.json();
-  },
-
-  executeStep: async () => {
-    const res = await fetch(`${API_BASE}/trading/step`, { method: 'POST' });
-    return res.json();
-  },
-
-  reset: async () => {
-    const res = await fetch(`${API_BASE}/trading/reset`, { method: 'POST' });
-    return res.json();
-  },
-
-  getMarketSignals: async () => {
-    const res = await fetch(`${API_BASE}/intelligence/market-signals`);
-    return res.json();
-  },
-
-  getPortfolioIdea: async (investmentAmount: number) => {
-    const res = await fetch(`${API_BASE}/intelligence/portfolio-idea`, {
+  allocate: async (body: { prompt?: string; capital: number; risk: string }): Promise<AllocationResult> => {
+    const res = await fetch(`${API_BASE}/coordinator/allocate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ investment_amount: investmentAmount }),
+      body: JSON.stringify(body),
     });
+    if (!res.ok) throw new Error(`allocate ${res.status}`);
     return res.json();
   },
 };

@@ -1,191 +1,117 @@
-# Portfolio-GPT-RL
+# PortfolioGPT-RL
 
-Portfolio optimization for Indian equity markets using reinforcement learning. Enter an investment amount and receive a diversified portfolio allocation across multiple assets with reasoning.
+A **simulation-only multi-agent reinforcement-learning research platform** for portfolio
+allocation. A regime-aware *supervisor* routes capital across a bank of specialist
+strategies, a deterministic *verifier* enforces risk guardrails, and every decision is
+evaluated with walk-forward rigor and explained in grounded natural language.
 
-![Portfolio Allocation Demo](demo/allocation.png)
+> **Research & simulation only. Not investment advice. No live trading.** All data here is
+> synthetic. The platform is designed to never place real orders.
 
-## What It Does
+---
 
-This platform demonstrates how **reinforcement learning** and **AI agents** can analyze market conditions and generate portfolio allocation ideas.
+## Why this exists
 
-**Input:** Investment amount (e.g., ₹10,000)
-
-**Output:**
-- Diversified allocation across 9 assets
-- Specific percentages and rupee amounts
-- Explanation of the reasoning
-
-## Example Allocation
-
-For ₹10,000 investment:
-
-```
-Reliance Industries    3.6%  →  ₹360
-TCS                    3.0%  →  ₹300
-Infosys                2.4%  →  ₹240
-HDFC Bank              1.8%  →  ₹180
-ICICI Bank             1.2%  →  ₹120
-Nifty 50 Index         9.0%  →  ₹900
-S&P 500 Index          6.0%  →  ₹600
-Gold                   3.0%  →  ₹300
-Cash                  70.0%  →  ₹7,000
-```
+Most RL-trading demos report in-sample returns from a single asset and call it a day. This
+project is built the other way around: **the evaluation harness comes first**, and every
+strategy — including the multi-agent coordinator — is judged out-of-sample, after realistic
+costs, against honest benchmarks. When routing *doesn't* beat a simple baseline, the system
+says so.
 
 ## Architecture
 
+Two cleanly separated planes. Money decisions are deterministic and validated; the LLM layer
+only parses goals and explains — it never decides allocations.
+
 ```
-Market Data APIs (28 assets)
-      ↓
-Signal Extraction (regime, volatility, momentum)
-      ↓
-Asset Scoring Engine → Score all N assets
-      ↓
-Top-K Selection → Select best K assets (default: 9)
-      ↓
-RL Model (PPO) → equity vs cash decision
-      ↓
-Weight Allocation → Distribute based on scores
-      ↓
-Reasoning Engine → natural language explanation
-      ↓
-REST API (FastAPI)
-      ↓
-Web Dashboard (React + Tailwind + shadcn/ui)
+INTERACTION PLANE  (post-hoc, never decides money)
+  Supervisor      parse "invest 5 lakh aggressively" -> mandate(capital, risk)
+  Explainer       grounded rationale, verified against the actual numbers
+        |
+        v   structured request
+DECISION PLANE  (RL + deterministic, fully validated)
+  Router          regime detection (trend/vol) + confidence + hysteresis
+        v
+  Specialist Bank rl_ppo | markowitz | risk_parity | momentum | min_variance | defensive_cash
+        v
+  Verifier        feasibility, concentration, turnover, repair-or-fallback
+        v
+  Allocation + provenance (regime, specialist, guardrail status)
 ```
 
-### Dynamic Asset Selection
+The router maps regimes to specialists (`bull->momentum`, `bear->defensive_cash`,
+`high_vol->risk_parity`, `neutral->markowitz`) and diversifies (`risk_parity`) when
+confidence is low. The verifier repairs concentration breaches once, then falls back to a
+safe default; specialist failures, NaNs, and stale data all degrade gracefully.
 
-The platform evaluates **28 assets** across:
-- 15 Indian stocks (IT, Banking, FMCG, Pharma, Auto, etc.)
-- 6 Indices (Nifty 50, Sensex, S&P 500, NASDAQ, etc.)
-- 4 Commodities (Gold, Silver, Oil, Copper)
-- Cash
+## Rigor harness (Phase 0)
 
-**Scoring System:**
-- Asset type (equity, index, commodity, cash)
-- Sector preferences (IT, Banking, Diversified, etc.)
-- Market regime adjustment (bullish favors equities, bearish favors cash)
-- Volatility penalty
+- **Walk-forward** splits with purge + embargo (`backtesting/walk_forward.py`)
+- **Realistic costs**: spread + commission + square-root market impact (`execution/cost_model.py`)
+- **Benchmarks**: buy-and-hold, equal-weight (1/N), Markowitz
+- **Metrics**: frequency-aware Sharpe/Sortino/MaxDD/Calmar/turnover on excess-over-rf returns
+- **Reproducibility**: seeded; same seed -> identical results
+- **Loud data quality**: NaN/inf raises instead of silently zero-filling
 
-**Top-K Selection:**
-- Default: Top 9 assets
-- Customizable via API parameter
-- Always includes cash for liquidity
+## Honest results
 
-## Quick Start
+On the bundled synthetic data, evaluated out-of-sample after costs:
 
-### 1. Install Dependencies
+- **Single-trend data**: routing beats the monolithic PPO; loses to the best single
+  specialist *in hindsight* (momentum). Beating the monolith is the fair real-time
+  comparison; "best in hindsight" is a look-ahead upper bound.
+- **Regime-switching data** (`--regime-switching`): routing does **not** beat equal-weight
+  (1/N). Regime-timing lag causes whipsaw, and 1/N is a famously hard benchmark. The
+  ablation reports this truthfully rather than hiding it.
+
+The value of the system is its engineering — fault-tolerant coordination, deterministic
+guardrails, provenance, and an evaluation harness you can trust — not a claim that routing
+always wins.
+
+## Quick start
 
 ```bash
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-
-cd frontend
-npm install
-cd ..
+make install        # venv + python deps + frontend npm install
+make data           # generate deterministic synthetic price panel
+make test           # full test suite (tests/rigor)
+make backtest       # walk-forward leaderboard -> runs/latest_leaderboard.json
+make ablation       # routed vs monolith vs best-single vs 1/N
+make api            # FastAPI backend on :8000
+make web            # React dashboard on :5173
 ```
 
-### 2. Configure Environment
+Regime-switching ablation:
 
 ```bash
-cp .env.example .env
-
-cd frontend
-cp .env.example .env
-cd ..
-```
-
-### 3. Download Asset Data
-
-**Option A: Real Market Data** (requires API key, ~6 minutes):
-```bash
-python scripts/download_multi_asset_data.py
-```
-
-**Option B: Synthetic Data** (instant, for testing):
-```bash
-python scripts/generate_synthetic_data.py
-cp data/synthetic/*.parquet data/storage/
-```
-
-### 4. Train RL Model
-
-```bash
-python training/train_multi_asset.py
-```
-
-### 5. Verify Setup
-
-```bash
-scripts/validate_system.sh
-```
-
-### 6. Run the Platform
-
-```bash
-./start_api.sh
-
-./start_frontend.sh
-```
-
-**Access:**
-- Dashboard: http://localhost:5173
-- API Docs: http://localhost:8000/docs
-
-### 7. (Optional) Setup Auto-Retraining
-
-Enable automatic data refresh and model retraining:
-
-**Option A: Using Cron (Simpler)**
-```bash
-scripts/setup_cron.sh
-```
-
-**Option B: Using Systemd (More robust)**
-```bash
-scripts/setup_auto_retrain.sh
-```
-
-**Stop auto-retraining:**
-```bash
-scripts/stop_auto_retrain.sh
-```
-
-View logs:
-```bash
-tail -f logs/auto_retrain.log
+./venv/bin/python -m training.ablation --regime-switching --timesteps 15000
 ```
 
 ## Documentation
 
-See [SETUP.md](SETUP.md) for detailed setup instructions and troubleshooting.
+The [`docs/`](docs/) folder explains how to read the dashboard and the numbers:
 
-## Technology Stack
+- [`docs/dashboard-guide.md`](docs/dashboard-guide.md) — panel-by-panel walkthrough
+- [`docs/metrics-glossary.md`](docs/metrics-glossary.md) — every metric and term defined
+- [`docs/interpreting-results.md`](docs/interpreting-results.md) — what the output does and does not prove
 
-**Backend:**
-- FastAPI - REST API
-- Stable-Baselines3 - RL training (PPO)
-- LangChain + OpenAI - AI explanations
-- Pandas + NumPy - Data processing
+## Project layout
 
-**Frontend:**
-- React + TypeScript
-- Tailwind CSS + shadcn/ui
-- Framer Motion - Animations
-- Vite - Build tool
+```
+backtesting/   walk-forward splitter, causal engine, metrics
+execution/     realistic cost model
+strategies/    Strategy interface + specialist bank
+routing/       regime detector + supervisor router
+guardrails/    deterministic verifier
+orchestrator/  coordinator (routing + verification + failure handling)
+interaction/   goal supervisor + grounded explainer
+app/           allocation service
+api/           FastAPI backend (/coordinator/*)
+training/      walk_forward_eval, ablation
+data/          synthetic generators, panel loading, quality checks
+frontend/      React + Tailwind dashboard
+```
 
-**Data:**
-- Alpha Vantage - Market data API
+## Disclaimer
 
-## API Documentation
-
-Visit `/docs` or `/redoc` when the API is running for interactive Swagger/OpenAPI documentation.
-
-## Key Features
-
-- **Market Signal Analysis** - Detects regime, volatility, momentum
-- **RL-Based Allocation** - PPO model trained on historical data
-- **Multi-Asset Diversification** - k assets across stocks, indices, commodities
-- **Transparent Reasoning** - Natural language explanations
-- **Real Market Data** - Historical price data from Alpha Vantage
+Educational research platform. Synthetic data only. Not investment advice. Not for live
+trading. No allocation shown here should be relied upon for real capital.

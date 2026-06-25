@@ -1,6 +1,5 @@
 import os
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
@@ -15,10 +14,12 @@ class LLMFactory:
         temperature = float(os.getenv("LLM_TEMPERATURE", "0.0"))
         
         if provider == "openai":
+            from langchain_openai import ChatOpenAI
+
             api_key = os.getenv("INTERNAL_OPENAI_KEY")
             if not api_key:
                 raise ValueError("INTERNAL_OPENAI_KEY not found in environment")
-            
+
             return ChatOpenAI(
                 model=model,
                 temperature=temperature,

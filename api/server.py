@@ -1,12 +1,21 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import sys
 sys.path.insert(0, '..')
 
 from api.core.state import initialize_system
-from api.routes import health, portfolio, trading, intelligence
+from api.routes import health, portfolio, trading, intelligence, coordinator
+
+
+@asynccontextmanager
+async def lifespan(app):
+    initialize_system()
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Portfolio-GPT-RL",
     description="""
 ## AI-Driven Portfolio Intelligence for Indian Equity Markets
@@ -48,9 +57,5 @@ app.include_router(health.router)
 app.include_router(portfolio.router)
 app.include_router(trading.router)
 app.include_router(intelligence.router)
-
-@app.on_event("startup")
-async def startup():
-    """Initialize trading system on startup."""
-    initialize_system()
+app.include_router(coordinator.router)
 
