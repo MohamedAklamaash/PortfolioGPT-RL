@@ -1,7 +1,7 @@
-# PortfolioGPT-RL
+# RAMPART
 
-*A multi-agent reinforcement-learning system for portfolio allocation, built evaluation-first
-and reported honestly.*
+*Regime-Aware Multi-agent Portfolio Allocation with Risk-checked Trading — a coordination-first
+portfolio system, built evaluation-first and reported honestly.*
 
 > **Research & simulation only. Not investment advice. No live trading.** All prices are
 > synthetic; the system is designed to never place a real order.
@@ -10,7 +10,7 @@ and reported honestly.*
 
 ## Abstract
 
-PortfolioGPT-RL studies whether a *coordinated* set of specialist strategies, dispatched by a
+RAMPART studies whether a *coordinated* set of specialist strategies, dispatched by a
 regime-aware supervisor and constrained by deterministic risk guardrails, can outperform both a
 monolithic RL agent and naive baselines on out-of-sample, after-cost portfolio allocation. The
 system separates decision-making (RL + deterministic policies) from a natural-language layer

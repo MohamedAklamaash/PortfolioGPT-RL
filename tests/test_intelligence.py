@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test Portfolio-GPT-RL endpoints."""
+"""Test RAMPART endpoints."""
 import requests
 import json
 import sys
@@ -63,7 +63,7 @@ def test_portfolio_idea():
 
 if __name__ == "__main__":
     print("=" * 60)
-    print("Portfolio-GPT-RL - API Test")
+    print("RAMPART - API Test")
     print("=" * 60)
     print()
     

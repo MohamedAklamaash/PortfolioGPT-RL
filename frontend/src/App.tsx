@@ -76,7 +76,7 @@ export default function App() {
               <BrainCircuit className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900">PortfolioGPT-RL</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">RAMPART</h1>
               <p className="text-sm text-muted-foreground">Regime-routed allocation with guardrails</p>
             </div>
           </div>

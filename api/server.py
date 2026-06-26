@@ -16,7 +16,7 @@ async def lifespan(app):
 
 app = FastAPI(
     lifespan=lifespan,
-    title="Portfolio-GPT-RL",
+    title="RAMPART",
     description="""
 ## AI-Driven Portfolio Intelligence for Indian Equity Markets
 

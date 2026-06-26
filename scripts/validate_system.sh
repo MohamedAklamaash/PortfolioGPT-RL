@@ -1,7 +1,7 @@
 #!/bin/bash
 # Validate system startup
 
-echo "Validating Portfolio-GPT-RL..."
+echo "Validating RAMPART..."
 echo ""
 
 # Check Python environment

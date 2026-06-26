@@ -1,4 +1,4 @@
-# PortfolioGPT-RL — Documentation
+# RAMPART — Documentation
 
 Guides for reading the dashboard and understanding what the numbers mean.
 

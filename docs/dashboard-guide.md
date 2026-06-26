@@ -7,7 +7,7 @@ A panel-by-panel walkthrough, top to bottom. Example values in **bold** come fro
 
 ## 1. Header
 
-`PortfolioGPT-RL · Regime-routed allocation with guardrails`
+`RAMPART · Regime-routed allocation with guardrails`
 
 - **`6 specialists online`** — the strategy bank is loaded and the coordinator trained
   successfully at startup. The six are `rl_ppo`, `markowitz`, `risk_parity`, `momentum`,
