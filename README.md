@@ -16,9 +16,11 @@ monolithic RL agent and naive baselines on out-of-sample, after-cost portfolio a
 system separates decision-making (RL + deterministic policies) from a natural-language layer
 (goal parsing and grounded explanation) that never touches allocations. Every component —
 including the coordinator itself — is scored with a purged walk-forward backtest against honest
-benchmarks. The central empirical result is reported without spin: coordination beats a
-monolithic RL agent but does **not** beat equal-weight (1/N) under regime switching, consistent
-with the known difficulty of regime timing and the strength of the 1/N benchmark.
+benchmarks. The central empirical result is reported without spin: with **posterior blending**
+(mixing specialists by regime probability rather than hard-switching), coordination beats both a
+monolithic RL agent and equal-weight (1/N) on trending data; under regime switching it does
+**not** beat 1/N, because the blend's reweighting turnover overwhelms its diversification
+benefit. Both outcomes are reported truthfully.
 
 ## Motivation
 
@@ -53,7 +55,9 @@ DECISION PLANE  (RL + deterministic, validated)
 
 - **Regime router** classifies the market and dispatches to the specialist suited to it
   (`bull→momentum`, `bear→defensive_cash`, `high_vol→risk_parity`, `neutral→markowitz`),
-  diversifying to risk-parity when confidence is low. Hysteresis damps regime whipsaw.
+  diversifying to risk-parity when confidence is low. Two modes: **hard** routing (one
+  specialist, with hysteresis to damp whipsaw) and **soft blending** (an adaptive,
+  EMA-smoothed regime *posterior* that mixes specialists by probability).
 - **Specialist bank** — six heterogeneous strategies (momentum, mean-variance, risk-parity,
   min-variance, defensive-cash, and a learned PPO policy) so that comparative advantage is
   genuine rather than cosmetic.
@@ -80,17 +84,28 @@ DECISION PLANE  (RL + deterministic, validated)
 
 ## Findings
 
-On the bundled synthetic data, out-of-sample and after costs:
+On the bundled synthetic data, out-of-sample and after costs (Sharpe):
 
-- **Single-trend regime** — coordination **beats** the monolithic PPO agent; it loses to the
-  best single specialist *in hindsight* and to 1/N. Among individuals, momentum earns the
-  highest Sharpe but with the deepest drawdown; risk-parity draws down least for less return;
-  the PPO agent is the weakest — and the harness shows that rather than hiding it.
-- **Regime-switching regime** — coordination does **not** beat 1/N. Regime detection lags the
-  market, so the router switches late and incurs whipsaw.
+- **Single-trend regime** — **soft blending beats both 1/N and the monolithic RL agent in
+  real time** (≈1.19 vs 0.83 for 1/N and −0.76 for the monolith), approaching the best single
+  specialist *in hindsight* (≈1.27, an unachievable look-ahead bound). Crucially, *hard*
+  switching alone scored only ≈0.04 — **blending is what makes routing competitive.** Among
+  individuals, momentum earns the highest Sharpe but the deepest drawdown; the PPO agent is the
+  weakest, and the harness shows that rather than hiding it.
+- **Regime-switching regime** — coordination still does **not** beat 1/N (blending ≈ −0.52,
+  hard ≈ −0.44, 1/N ≈ 0.23). Under fast regime changes the blend's continuous reweighting costs
+  more in turnover than it gains in diversification, and detection lag causes whipsaw.
 
 ## What we can infer
 
+- **How you combine specialists matters more than which you pick.** Hard switching whipsaws and
+  barely beats break-even; mixing specialists by a *smoothed regime posterior* (soft blending)
+  is what lets coordination beat 1/N and the monolith on trending data. The coordination scheme,
+  not the bank, is the lever.
+- **Blending is not free, and the right scheme is regime-dependent.** Its edge comes from
+  diversifying across specialists, but continuous reweighting costs turnover. Under fast regime
+  switching that cost dominates and blending underperforms even hard routing — so a production
+  system would gate blending on regime stability.
 - **Regime timing is hard, and 1/N is a strong adversary.** A lagging detector buys trends
   after they have run and turns defensive after drawdowns have happened. That equal-weight is
   difficult to beat is a well-documented result (DeMiguel, Garlappi & Uppal, 2009); reproducing

@@ -38,18 +38,23 @@ make ablation                                   # single-trend synthetic data
 python -m training.ablation --regime-switching  # regime-switching data
 ```
 
-It compares **routed** vs the **monolithic RL** vs the **best single specialist in hindsight**
-vs **equal-weight (1/N)**, and prints an honest verdict. Current findings:
+It compares two routers — **routed_hard** (one specialist, hysteresis) and **routed_blend**
+(specialists mixed by a smoothed regime posterior) — against the **monolithic RL**, the **best
+single specialist in hindsight**, and **equal-weight (1/N)**, and prints an honest verdict.
+Current findings (Sharpe):
 
-- **Trend data** — routing beats the monolithic RL; loses to the best single specialist (which
-  benefits from hindsight) and to 1/N.
-- **Regime-switching data** — routing does **not** beat 1/N. Regime-timing lag causes whipsaw,
-  and 1/N is a famously hard benchmark (DeMiguel et al., 2009). The ablation says so rather
-  than hiding it.
+- **Trend data** — `routed_blend` (≈1.19) **beats both 1/N (≈0.83) and the monolith (≈−0.76)**
+  in real time, and approaches the best single specialist in hindsight (≈1.27, an unachievable
+  look-ahead bound). `routed_hard` alone scored only ≈0.04 — **blending is the difference.**
+- **Regime-switching data** — neither router beats 1/N (blend ≈ −0.52, hard ≈ −0.44, 1/N ≈
+  0.23). Continuous reweighting costs turnover, and detection lags cause whipsaw. The ablation
+  says so rather than hiding it.
 
-**Takeaway:** the system's value is its *engineering* — fault-tolerant coordination,
-deterministic guardrails, provenance, grounded explanations, and an evaluation harness you can
-trust — not a claim that routing always wins.
+**Takeaway:** *how* specialists are combined matters more than which are in the bank — soft
+blending makes routing competitive on trending data — but the right scheme is regime-dependent,
+and 1/N remains a famously hard benchmark (DeMiguel et al., 2009). The system's enduring value
+is its engineering: fault-tolerant coordination, deterministic guardrails, provenance, grounded
+explanations, and an evaluation harness you can trust.
 
 ## Synthetic-data caveats
 

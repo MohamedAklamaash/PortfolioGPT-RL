@@ -2,7 +2,8 @@
 import numpy as np
 
 from guardrails.verifier import Verifier
-from routing.router import Router
+from routing.router import REGIME_MAP, Router
+from routing.soft_regime import REGIMES, SoftRegimeDetector
 from strategies.bank import build_specialists
 from strategies.base import Strategy
 
@@ -13,18 +14,23 @@ class Coordinator(Strategy):
     name = "coordinator"
 
     def __init__(self, specialists=None, router=None, verifier=None,
-                 fallback="defensive_cash", cash="CASH", timesteps=15000, seed=7, lookback=20):
+                 fallback="defensive_cash", cash="CASH", timesteps=15000, seed=7, lookback=20,
+                 blend=False, regime_model=None):
         self.specialists = specialists or build_specialists(timesteps, seed, lookback)
         self.router = router or Router()
         self.verifier = verifier or Verifier(cash=cash)
         self.fallback = fallback
         self.cash = cash
+        self.blend = blend
+        self.regime_model = regime_model or (SoftRegimeDetector(cash=cash) if blend else None)
         self.bank = {}
         self.provenance = []
         self._prev = None
 
     def fit(self, prices):
         self.bank = {s.name: s.fit(prices) for s in self.specialists}
+        if self.regime_model is not None:
+            self.regime_model.fit(prices)
         return self
 
     def reset(self):
@@ -32,10 +38,15 @@ class Coordinator(Strategy):
             s.reset()
         if hasattr(self.router, "reset"):
             self.router.reset()
+        if self.regime_model is not None:
+            self.regime_model.reset()
         self._prev = None
         self.provenance = []
 
     def weights(self, history):
+        return self._blend_weights(history) if self.blend else self._hard_weights(history)
+
+    def _hard_weights(self, history):
         k = history.shape[1]
         prev = self._prev if self._prev is not None else np.zeros(k)
         decision = self.router.route(history)
@@ -52,6 +63,36 @@ class Coordinator(Strategy):
             "status": status,
         })
         return w
+
+    def _blend_weights(self, history):
+        k = history.shape[1]
+        prev = self._prev if self._prev is not None else np.zeros(k)
+        post = self.regime_model.posterior(history)
+        blended = np.zeros(k)
+        for regime in REGIMES:
+            p = post.get(regime, 0.0)
+            if p < 1e-3:
+                continue
+            w, _, _ = self._safe_weights(REGIME_MAP.get(regime, self.fallback), history, k)
+            blended += p * w
+        if blended.sum() <= 0:
+            blended, used, status = self._safe_weights(self.fallback, history, k)
+        else:
+            blended, used, status = blended / blended.sum(), "blend", "blend"
+        result = self.verifier.check(prev, blended, history)
+        if not result.accepted:
+            blended, used, status = self._revise(prev, blended, used, result, history, k)
+        self._prev = blended
+        dominant = max(REGIMES, key=lambda r: post.get(r, 0.0))
+        self.provenance.append({
+            "regime": dominant,
+            "confidence": round(post[dominant], 3),
+            "routed": "blend",
+            "used": used,
+            "status": status,
+            "posterior": {r: round(post[r], 3) for r in REGIMES},
+        })
+        return blended
 
     def _revise(self, prev, w, used, result, history, k):
         if result.reason == "concentration_breach":
